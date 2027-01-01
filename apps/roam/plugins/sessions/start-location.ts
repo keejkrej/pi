@@ -52,6 +52,8 @@ export async function startLocation(
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<Started> {
 	const caller = callerOf(by);
+	const remoteOnly = process.env.PI_ROAM_MACHINE_KIND;
+	const local = remoteOnly ? (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value : undefined;
 	const things = await ctx.get(Things, {});
 	const answerOn = (machine: ThingId) => machineAnswer(things, parent, machine, caller, ctx);
 	const usable = async (machine: ThingId) => {
@@ -60,6 +62,7 @@ export async function startLocation(
 	};
 	if (asked !== undefined && asked !== null) {
 		const machine = asked.kind === "folder" ? asked.location.machine : asked.machine;
+		if (machine === local) throw noMachine(machine);
 		// Server code's choice is taken as it is; anyone else's must pass the machine rule there.
 		if (caller.kind !== "server") checkMachine(machine, caller, await answerOn(machine));
 		const requires = requirementsOn(parent, machine, caller);
@@ -70,6 +73,7 @@ export async function startLocation(
 	}
 	if (asked === undefined && preset !== null) {
 		const machine = preset.kind === "folder" ? preset.location.machine : preset.machine;
+		if (machine === local) return NOWHERE;
 		if (await usable(machine)) {
 			const requires = requirementsOn(parent, machine, caller);
 			if (preset.kind === "folder") return at(preset.location, requires);
@@ -77,6 +81,8 @@ export async function startLocation(
 			if (started !== undefined) return started;
 		}
 	}
+	// A hosted session without a selected execution target can still chat and use hub tools.
+	if (remoteOnly) return NOWHERE;
 	// The one thing of This device's kind (`""`: none now), so a machine.
 	const device = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value as IdOf<typeof ThisDevice>;
 	if (device !== "" && (await usable(device))) {

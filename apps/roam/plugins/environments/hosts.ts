@@ -12,6 +12,9 @@ export function serveHosts(host: FacetHost<PiRoamPrincipal>): void {
 /** The connectors by kind, the first by plugin name keeping one. */
 function byKind(table: readonly TableItem<MachineConnector>[]): ReadonlyMap<KindName, MachineConnector> {
 	const kinds = new Map<KindName, MachineConnector>();
-	for (const { value } of table) if (!kinds.has(value.kind)) kinds.set(value.kind, value);
+	for (const { value } of table) {
+		if (process.env.PI_ROAM_MACHINE_KIND && value.kind !== process.env.PI_ROAM_MACHINE_KIND) continue;
+		if (!kinds.has(value.kind)) kinds.set(value.kind, value);
+	}
 	return kinds;
 }

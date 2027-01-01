@@ -24,6 +24,7 @@ export default defineFacet((host) => {
 	serveMachines(host);
 	serveHosts(host);
 	serveKeeper(host);
+	if (process.env.PI_ROAM_MACHINE_KIND) return;
 	contribute(host, environmentsPlugin.id("this-device-host"), (self) => {
 		const runtime = self.registry(ServerRuntime);
 		self.contribute(

@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pi.boat",
+	"title": "Relay machines",
+	"description": "Personal machines and Boat sandboxes connected to this Pi via outbound relays.",
+	"icon": "computer",
+	"requires": ["pi.environments", "pi.harness", "pi.preferences"]
+}

@@ -108,6 +108,7 @@ function accessOf(mine: Answers, agents: Answers, audience: Audience): Access[] 
 	const machines = Object.entries(mine).flatMap(([thing, answer]) => {
 		// The answers are keyed by thing id: `Object.entries` gives the key as text.
 		const { kind, implements: face } = answer;
+		if (process.env.PI_ROAM_MACHINE_KIND && kind !== process.env.PI_ROAM_MACHINE_KIND) return [];
 		const machine = idOf(Machine, { thing: thing as ThingId, kind, implements: face });
 		if (machine === undefined) return [];
 		return [

@@ -73,6 +73,7 @@ export default defineFacet((host, self) => {
 	thingHarness(self, ThisDevice);
 	// This device's entry comes from an object of its own, which owns the worker's daemon connection.
 	contribute(host, environmentsPlugin.id("this-device-env"), (part) => {
+		if (process.env.PI_ROAM_MACHINE_KIND) return;
 		const envs = part.open(
 			async () =>
 				thisDeviceEnvs(mode, {
@@ -195,7 +196,7 @@ function machinePart(
 			while (entry === undefined) {
 				// Only This device is ours: its successor opens once the old daemon exits. Another kind's
 				// plugin may not be installed. Read again at use: another reload or a lost grant can race the wait.
-				if (held.kind !== ThisDevice.name) return undefined;
+				if (held.kind !== ThisDevice.name || process.env.PI_ROAM_MACHINE_KIND) return undefined;
 				await until(envs, (entries) => entries.has(held.kind), context);
 				if (!worksNow(held)) return undefined;
 				entry = envs.value.get(held.kind);
@@ -299,6 +300,7 @@ function envsByKind(
 	const owners = new Map<KindName, string>();
 	for (const { value, plugin } of table) {
 		for (const entry of value) {
+			if (process.env.PI_ROAM_MACHINE_KIND && entry.kind !== process.env.PI_ROAM_MACHINE_KIND) continue;
 			const owner = owners.get(entry.kind);
 			if (owner !== undefined) {
 				report({ message: `the environment of "${entry.kind}" is contributed twice`, plugins: [owner, plugin] });
