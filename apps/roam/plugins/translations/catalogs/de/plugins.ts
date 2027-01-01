@@ -92,6 +92,15 @@ export const pluginTexts: PluginTextsEntry = {
 			title: "Bereichsanordnung",
 			description: "Das Raster der Bereiche einer Seite: Teilungen, Chips und das Verschieben von Bereichen.",
 		},
+		"pi.boat": {
+			title: "Relay-Rechner",
+			description: "Persönliche Rechner und Boat-Sandboxes über ausgehende Verbindungen.",
+		},
+		"pi.learning": {
+			title: "Kontinuierliches Lernen",
+			description:
+				"Eine eigene Sitzung lernt aus bisherigen Unterhaltungen und speichert Erinnerungen und Skills mit Versionsverlauf.",
+		},
 		"pi.markdown-documents": {
 			title: "Markdown-Dokumente",
 			description:

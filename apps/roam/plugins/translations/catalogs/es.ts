@@ -20,6 +20,7 @@ import { catalog as harness } from "./es/harness.ts";
 import { catalog as home } from "./es/home.ts";
 import { catalog as htmlWidgets } from "./es/html-widgets.ts";
 import { catalog as layout } from "./es/layout.ts";
+import { catalog as learning } from "./es/learning.ts";
 import { catalog as documents } from "./es/markdown-documents.ts";
 import { catalog as mcp } from "./es/mcp.ts";
 import { catalog as mentions } from "./es/mentions.ts";
@@ -68,6 +69,7 @@ export const spanish: LanguageTexts = {
 		harness,
 		home,
 		layout,
+		learning,
 		mcp,
 		mentions,
 		modelTools,

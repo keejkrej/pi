@@ -98,6 +98,15 @@ export const pluginTexts: PluginTextsEntry = {
 			title: "Disposición de paneles",
 			description: "La cuadrícula de paneles de una página: divisiones, chips y paneles que se mueven.",
 		},
+		"pi.boat": {
+			title: "Máquinas conectadas",
+			description: "Máquinas personales y entornos de Boat mediante conexiones salientes.",
+		},
+		"pi.learning": {
+			title: "Aprendizaje continuo",
+			description:
+				"Una sesión dedicada aprende de las conversaciones y guarda versiones de los recuerdos y las habilidades.",
+		},
 		"pi.markdown-documents": {
 			title: "Documentos Markdown",
 			description:

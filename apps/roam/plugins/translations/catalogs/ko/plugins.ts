@@ -84,6 +84,11 @@ export const pluginTexts: PluginTextsEntry = {
 			title: "창 레이아웃",
 			description: "페이지의 창 그리드: 분할, 칩, 창 이동.",
 		},
+		"pi.boat": { title: "릴레이 머신", description: "아웃바운드 연결로 개인 머신과 Boat 샌드박스를 사용합니다." },
+		"pi.learning": {
+			title: "지속 학습",
+			description: "전용 세션이 대화 기록에서 학습하고 메모리와 스킬의 버전 기록을 저장합니다.",
+		},
 		"pi.markdown-documents": {
 			title: "Markdown 문서",
 			description:

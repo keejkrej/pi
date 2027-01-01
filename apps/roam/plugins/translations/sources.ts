@@ -25,6 +25,7 @@ import { messages as git } from "@earendil-works/pi-roam/v1/git";
 import { messages as harness } from "@earendil-works/pi-roam/v1/harness";
 import { messages as home } from "@earendil-works/pi-roam/v1/home";
 import { messages as htmlWidgets } from "@earendil-works/pi-roam/v1/html-widgets";
+import { messages as learning } from "@earendil-works/pi-roam/v1/learning";
 import { messages as documents } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { messages as mcp } from "@earendil-works/pi-roam/v1/mcp";
 import { messages as mentions } from "@earendil-works/pi-roam/v1/mentions";
@@ -77,6 +78,7 @@ export const sources: readonly Source[] = [
 	{ file: "plugins/home/messages.ts", catalog: "home", messages: home },
 	{ file: "plugins/html-widgets/messages.ts", catalog: "html-widgets", messages: htmlWidgets },
 	{ file: "plugins/layout/messages.ts", catalog: "layout", messages: layout },
+	{ file: "plugins/learning/messages.ts", catalog: "learning", messages: learning },
 	{ file: "plugins/markdown-documents/messages.ts", catalog: "markdown-documents", messages: documents },
 	{ file: "plugins/mcp/messages.ts", catalog: "mcp", messages: mcp },
 	{ file: "plugins/mentions/messages.ts", catalog: "mentions", messages: mentions },

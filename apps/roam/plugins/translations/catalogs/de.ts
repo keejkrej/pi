@@ -20,6 +20,7 @@ import { catalog as harness } from "./de/harness.ts";
 import { catalog as home } from "./de/home.ts";
 import { catalog as htmlWidgets } from "./de/html-widgets.ts";
 import { catalog as layout } from "./de/layout.ts";
+import { catalog as learning } from "./de/learning.ts";
 import { catalog as documents } from "./de/markdown-documents.ts";
 import { catalog as mcp } from "./de/mcp.ts";
 import { catalog as mentions } from "./de/mentions.ts";
@@ -68,6 +69,7 @@ export const german: LanguageTexts = {
 		harness,
 		home,
 		layout,
+		learning,
 		mcp,
 		mentions,
 		modelTools,

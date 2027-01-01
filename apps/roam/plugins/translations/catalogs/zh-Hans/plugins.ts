@@ -81,6 +81,11 @@ export const pluginTexts: PluginTextsEntry = {
 			title: "窗格布局",
 			description: "页面的窗格网格：拆分、标签和移动窗格。",
 		},
+		"pi.boat": { title: "中继机器", description: "通过出站连接使用个人机器和 Boat 沙箱。" },
+		"pi.learning": {
+			title: "持续学习",
+			description: "专用会话从对话历史中学习，并保存记忆和技能的各个版本。",
+		},
 		"pi.markdown-documents": {
 			title: "Markdown 文档",
 			description: "Agent 和用户编写的 Markdown 文档，保留每个版本，评论会发送给会话的 Agent。",

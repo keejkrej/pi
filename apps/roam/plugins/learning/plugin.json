@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pi.learning",
+	"title": "Continual learning",
+	"description": "A dedicated Pi session learns from committed conversations. Trusted sessions can analyze history and recall versioned memories and skills.",
+	"icon": "search",
+	"default": "off",
+	"requires": ["pi.harness", "pi.search", "pi.sessions"]
+}

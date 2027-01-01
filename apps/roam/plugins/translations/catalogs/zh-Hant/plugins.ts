@@ -81,6 +81,11 @@ export const pluginTexts: PluginTextsEntry = {
 			title: "窗格配置",
 			description: "頁面的窗格格線：分割、分頁及移動窗格。",
 		},
+		"pi.boat": { title: "中繼機器", description: "透過對外連線使用個人機器和 Boat 沙箱。" },
+		"pi.learning": {
+			title: "持續學習",
+			description: "專用工作階段從對話記錄中學習，並儲存記憶和技能的各個版本。",
+		},
 		"pi.markdown-documents": {
 			title: "Markdown 文件",
 			description: "Agent 和使用者撰寫的 Markdown 文件，保留每個版本，並可將意見傳送給工作階段的 Agent。",

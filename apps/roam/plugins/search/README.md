@@ -14,7 +14,8 @@ committed user and assistant text, kept beside the Pi's data.
 - **History search** (`SearchHistory`, `@earendil-works/pi-roam/v1/search`): a session's worker's search of one of its
   own conversations, which the context tools' `search` (`pi.context`) answers from.
 - **The index** (`server/search.sqlite` in the Pi's data folder): committed user and assistant text, written by each
-  session's worker while it is open and read only by this plugin's server code.
+  session's worker while it is open. The optional [Continual learning plugin](../learning/README.md) also reads
+  this index on the server. Its designated private sessions can query text across **all** indexed sessions.
 
 ## For agents
 

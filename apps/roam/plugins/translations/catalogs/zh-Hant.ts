@@ -20,6 +20,7 @@ import { catalog as harness } from "./zh-Hant/harness.ts";
 import { catalog as home } from "./zh-Hant/home.ts";
 import { catalog as htmlWidgets } from "./zh-Hant/html-widgets.ts";
 import { catalog as layout } from "./zh-Hant/layout.ts";
+import { catalog as learning } from "./zh-Hant/learning.ts";
 import { catalog as documents } from "./zh-Hant/markdown-documents.ts";
 import { catalog as mcp } from "./zh-Hant/mcp.ts";
 import { catalog as mentions } from "./zh-Hant/mentions.ts";
@@ -68,6 +69,7 @@ export const traditionalChinese: LanguageTexts = {
 		harness,
 		home,
 		layout,
+		learning,
 		mcp,
 		mentions,
 		modelTools,

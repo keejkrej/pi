@@ -20,6 +20,7 @@ import { catalog as harness } from "./ja/harness.ts";
 import { catalog as home } from "./ja/home.ts";
 import { catalog as htmlWidgets } from "./ja/html-widgets.ts";
 import { catalog as layout } from "./ja/layout.ts";
+import { catalog as learning } from "./ja/learning.ts";
 import { catalog as documents } from "./ja/markdown-documents.ts";
 import { catalog as mcp } from "./ja/mcp.ts";
 import { catalog as mentions } from "./ja/mentions.ts";
@@ -68,6 +69,7 @@ export const japanese: LanguageTexts = {
 		harness,
 		home,
 		layout,
+		learning,
 		mcp,
 		mentions,
 		modelTools,

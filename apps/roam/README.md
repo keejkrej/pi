@@ -251,6 +251,8 @@ first apply; a release records none, its code changes by an upgrade).
   the restored Pi);
   `search` (the derived transcript index in `server/search.sqlite` under the data directory, created or replaced only
   at server startup and kept out of Radius backups; a person's session search and a worker's history search over it);
+  [`learning`](plugins/learning/README.md) (optional background review of indexed conversations, versioned memories
+  and prose skills, and on-demand history queries in designated private sessions on a personal Pi);
   `layout` (the pane grid); `preferences` (versioned personal values, their controls and the sections plugins add to the person's settings); `chrome` (the page's
   frame, the title bar and the app tiles, the person's settings, personal appearance and language); `home` (the home app: a
   fresh Pi's home, the Pi Roam intro, the app tiles and the first-start cards); `host-bridge` (the page's side of the channel to the desktop

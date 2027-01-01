@@ -90,6 +90,11 @@ export const pluginTexts: PluginTextsEntry = {
 			title: "ペインのレイアウト",
 			description: "ページのペインのグリッド：分割、チップ、ペインの移動。",
 		},
+		"pi.boat": { title: "中継マシン", description: "個人のマシンと Boat サンドボックスを外向き接続で利用します。" },
+		"pi.learning": {
+			title: "継続学習",
+			description: "専用セッションが会話履歴から学習し、メモリとスキルの変更履歴を保存します。",
+		},
 		"pi.markdown-documents": {
 			title: "Markdownドキュメント",
 			description:

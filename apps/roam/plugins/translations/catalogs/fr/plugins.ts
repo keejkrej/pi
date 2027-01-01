@@ -93,6 +93,15 @@ export const pluginTexts: PluginTextsEntry = {
 			title: "Disposition des panneaux",
 			description: "La grille de panneaux d’une page : divisions, puces et déplacement des panneaux.",
 		},
+		"pi.boat": {
+			title: "Machines connectées",
+			description: "Machines personnelles et environnements Boat via des connexions sortantes.",
+		},
+		"pi.learning": {
+			title: "Apprentissage continu",
+			description:
+				"Une session dédiée apprend des conversations et conserve les versions des souvenirs et des compétences.",
+		},
 		"pi.markdown-documents": {
 			title: "Documents Markdown",
 			description:

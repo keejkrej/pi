@@ -20,6 +20,7 @@ import { catalog as harness } from "./ko/harness.ts";
 import { catalog as home } from "./ko/home.ts";
 import { catalog as htmlWidgets } from "./ko/html-widgets.ts";
 import { catalog as layout } from "./ko/layout.ts";
+import { catalog as learning } from "./ko/learning.ts";
 import { catalog as documents } from "./ko/markdown-documents.ts";
 import { catalog as mcp } from "./ko/mcp.ts";
 import { catalog as mentions } from "./ko/mentions.ts";
@@ -68,6 +69,7 @@ export const korean: LanguageTexts = {
 		harness,
 		home,
 		layout,
+		learning,
 		mcp,
 		mentions,
 		modelTools,
