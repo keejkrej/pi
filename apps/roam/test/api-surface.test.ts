@@ -18,7 +18,7 @@
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { join, posix } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseAst } from "rolldown/parseAst";
@@ -53,7 +53,7 @@ const EXPORTS: Readonly<Record<string, { readonly source: string }>> = Object.fr
 function sources(dir: string): string[] {
 	const out: string[] = [];
 	for (const entry of readdirSync(join(APP, dir), { withFileTypes: true })) {
-		const path = join(dir, entry.name);
+		const path = posix.join(dir, entry.name);
 		if (entry.isDirectory()) {
 			if (entry.name !== "node_modules" && entry.name !== "dist") out.push(...sources(path));
 		} else if (/\.tsx?$/.test(entry.name)) out.push(path);
@@ -163,7 +163,7 @@ function namesBackgroundContext(text: string, name: string): boolean {
  */
 function pagesNamingBackground(folder: string, read: (file: string) => string | undefined): string[] {
 	const reached = new Set<string>();
-	const queue = ["web.tsx", "contract.web.ts"].map((root) => join(folder, root));
+	const queue = ["web.tsx", "contract.web.ts"].map((root) => posix.join(folder, root));
 	const named: string[] = [];
 	for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
 		if (reached.has(file) || isTest(file)) continue;
@@ -172,7 +172,7 @@ function pagesNamingBackground(folder: string, read: (file: string) => string | 
 		if (text === undefined) continue;
 		if (namesBackgroundContext(text, file)) named.push(file);
 		for (const spec of specifiers(text, file))
-			if (spec.startsWith(".") && /\.tsx?$/.test(spec)) queue.push(join(dirname(file), spec));
+			if (spec.startsWith(".") && /\.tsx?$/.test(spec)) queue.push(posix.join(posix.dirname(file), spec));
 	}
 	return named.sort();
 }
@@ -199,7 +199,7 @@ function specifiersOf(file: string): readonly string[] {
 function relativeTargets(file: string): string[] {
 	return specifiersOf(file)
 		.filter((spec) => spec.startsWith("."))
-		.map((spec) => relative(APP, resolve(APP, dirname(file), spec)));
+		.map((spec) => posix.join(posix.dirname(file), spec));
 }
 
 /**
