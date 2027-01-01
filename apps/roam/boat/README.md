@@ -5,26 +5,33 @@ machine registrations, relay audit, GitHub App configuration and learning ledger
 machine picker and machine connectors accept only the relay kind. A standalone conversation with no machine can
 chat. Shell and file operations need a connected machine. An offline Windows relay never falls back to Railway.
 
-## Sign in and run a relay
+## Sign in and install an agent
 
 From the repository root, use Node 26.15.1 or later and sign in to the Railway CLI as the project owner.
 
 ```sh
 railway login
 node apps/roam/boat/cli.mjs login
-node apps/roam/boat/cli.mjs relay
+node apps/roam/boat/cli.mjs install
 ```
 
 Login opens a one-use owner link. Use `login --alias` for the Railway address or `login --web` for the custom domain.
 The two origins have separate browser sessions. Never share an owner link. For another server set `PI_HUB_PROJECT`
 to its Railway project ID. The CLI reads variables for service `hub` in `production`.
 
-Run the relay command on each computer. It uses the hostname by default. Supply a unique name after `relay` if
-two computers share a hostname. Use `rename <id> <name>` to relabel an existing relay without enrolling it again.
-The first run enrolls that computer and downloads the
-pinned pi-env binary, checking the package digest. Later starts reuse `~/.pi-roam-relay/<project>/machine.json`.
-Keep it private. Stop the foreground relay with Ctrl+C. Restart it after reboot. Run `list` to see IDs, then
-`revoke <id>` to close access permanently. Delete a revoked credential locally before enrolling a replacement.
+Run `install` on each computer. It enrolls the hostname by default, or takes a unique name after `install`.
+The CLI checks the pinned pi-env package digest and installs the official agent as a user service. Use a
+stable Node installation on the machine. The hub remembers its executable path for commands. Use `relay` to
+run in the foreground instead, with no installed service. State lives under `~/.pi-roam-relay/<project>`.
+Keep it private. The gateway implements owner-only machine channels, enrollment codes, refresh and revocation.
+It does not offer Radius accounts, sharing, public tunnels or a model gateway.
+
+For an existing registration on a remote computer, use `list` to find its ID. Pipe the output of
+`pair <id> [absolute-node-path]` over SSH to the machine's pinned `pi-env install --gateway https://YOUR-HUB
+--code-stdin --service-name pi-roam-agent --state /absolute/path/to/pi-roam-agent`. The code expires after ten
+minutes. Redeeming it disconnects the previous agent, keeping the ID, projects and sessions. Verify with
+`check <name>` and disable the previous relay service. Only unconverted machines can use the legacy relay.
+Use `rename <id> <name>` to relabel a machine or `revoke <id>` to disconnect and retire it.
 
 **Each relay grants command execution and file access as its OS user.** This includes the user's Git credentials,
 other signed-in CLIs, and files outside the project. Enroll only trusted computers and keep the hub private.
@@ -55,13 +62,36 @@ checkouts but share an OS account. Use worktrees when changing one repository co
 For automatic wake, set `PI_BOAT_MACHINE` to the registered device ID, `PI_BOAT_SANDBOX` to its sandbox ID and
 `PI_BOAT_KEY` to a sandbox-restricted key with `sandbox.read`, `sandbox.update` and `sandbox.resume`. Renew before
 expiry. Enable the relay as a user service in the VM for cold boots. The current deployment uses the
-`pi-roam-relay.service` user unit and the VM's Node executable. Preserve the relay files and automatic snapshots.
+`pi-roam-agent.service` user unit and the VM's Node executable. Preserve the relay files and automatic snapshots.
 
 The hub sets a 15-minute Boat auto-stop deadline, refreshed on agent execution, commands, writes and attached
 terminals. Close idle terminal attachments to let the machine sleep. A detached job that has no tracked request
 may be stopped. Archiving one chat leaves the shared sandbox available to other chats. A worker requesting its
 execution environment can wake it. The hub never creates a replacement automatically. A cold resume restores disk,
 and processes may have exited. Push important work to Git before snapshot retention expires.
+
+## Command recovery
+
+Worker shell and argv commands run in a kept pi-env terminal. A small Node program runs the command through
+pi-env with its usual pipes, timeout and process cleanup. It buffers binary output frames in a private temporary
+directory on that device until collection. Space used depends on command output. If the machine loses connectivity,
+the hub finds the same terminal by job ID and reads the remaining bytes. It never retries a launch after dispatch.
+Cancel requests wait for reconnection if necessary. A machine reboot, a stopped VM, or a service manager killing
+its entire process group can end execution. Check unknown outcomes before retrying commands with side effects.
+
+A hosted bash call saves its job ID before dispatch. After a worker or hub restart, the conversation continues
+automatically. A completed command supplies the saved result and exit code. A running command returns an
+interruption with its job ID and the last 8 KiB of output. The model can use `shell_job` to check status,
+wait up to 30 seconds or request cancellation. These controls require bash access in the original session,
+conversation and machine. A missing result calls for checking the machine before retrying. Recovery never
+launches a command, even if the request was still pending. Interrupted file calls warn the model that the
+operation may have partially run. A new attempt requires a new tool call.
+
+The hub stores dispatch state and command output frames in `commands.sqlite` on the volume. Output can contain
+secrets and consumes volume space until removed. The owner CLI shows the last 100 jobs with unfinished ones
+first (`jobs`), status and the last 64 KiB of combined output (`output <id>`), and accepts cancellation
+(`cancel <id>`). The model's existing output limits still apply. Interactive pipes, HTTP and Git bootstrap
+operations keep their usual connection lifetime.
 
 ## Operations
 

@@ -1,16 +1,17 @@
 // Public HTTPS terminates at Railway. Only a loopback listener accepts Roam's machine connections.
 import { execFile, spawn } from "node:child_process";
-import { DatabaseSync } from "node:sqlite";
-import { existsSync, mkdirSync, chmodSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
-import { lifecycle } from "./lifecycle.mjs";
-import { github } from "./github.mjs";
-import { broker, secret } from "./broker.mjs";
 import { Connection } from "@earendil-works/pi-env";
-import { connect as connectMachine } from "../plugins/boat/bridge.ts";
+import { connect as connectMachine, workConnection } from "../plugins/boat/bridge.ts";
+import { broker, secret } from "./broker.mjs";
+import { github } from "./github.mjs";
+import { jobs } from "./jobs.mjs";
+import { lifecycle } from "./lifecycle.mjs";
 
 process.umask(0o077);
 const dir = process.env.PI_HUB_DIR || "/data/roam";
@@ -59,6 +60,10 @@ const bridge = createServer((req, res) => {
 	}
 	if (req.url === "/github" && req.method === "POST") return res.end(git.ticket());
 	const url = new URL(req.url, "http://localhost");
+	if (url.pathname === "/cancel-job" && req.method === "POST") {
+		commands.cancelTask(url.searchParams.get("id"));
+		return res.writeHead(204).end();
+	}
 	if (url.pathname === "/named" && req.method === "POST") {
 		machines.named(url.searchParams.get("id"), url.searchParams.get("name"));
 		return res.writeHead(204).end();
@@ -67,7 +72,14 @@ const bridge = createServer((req, res) => {
 	const pending = new Set(machines.pending());
 	res.end(JSON.stringify(machines.list().map((row) => ({ ...row, rename: pending.has(row.id) }))));
 });
-bridge.on("upgrade", (req, socket, head) => machines.upgrade(req, socket, head, true));
+const commands = jobs(join(dir, "commands.sqlite"), internal, machines, (id) =>
+	connectMachine(id, Connection, { PI_BRIDGE_PORT: String(bridge.address().port), PI_BRIDGE_SECRET: internal }),
+);
+bridge.on("upgrade", (req, socket, head) => {
+	socket.on("error", () => socket.destroy());
+	if (req.url === "/jobs") return commands.upgrade(req, socket, head);
+	machines.upgrade(req, socket, head, true);
+});
 bridge.listen(0, loopback, launch);
 const args = ["--conditions=source", "--disable-warning=ExperimentalWarning", "apps/roam/src/bin.ts"];
 const flags = ["--dir", dir, "--public-host", domain];
@@ -96,7 +108,7 @@ const target = { host: loopback, port };
 async function checkMachine(name) {
 	const machine = machines.list().find((row) => row.name === name);
 	if (!machine?.online) return { name, online: false };
-	const connection = connectMachine(machine.id, Connection, {
+	const connection = workConnection(machine.id, Connection, {
 		PI_BRIDGE_PORT: String(bridge.address().port),
 		PI_BRIDGE_SECRET: internal,
 	});
@@ -151,6 +163,7 @@ function stats() {
 }
 const server = createServer(async (req, res) => {
 	if (!hosts.has(req.headers.host)) return res.writeHead(403).end();
+	if (req.url === "/v1/oauth/token" || req.url === "/v1/oauth/revoke") return machines.oauth(req, res);
 	if (!req.url.startsWith("/_boat/")) {
 		const upstream = request({ ...target, method: req.method, path: req.url, headers: headersForRoam(req) }, (out) => {
 			// Preserve Roam's path and nonce restrictions on the original Railway hostname.
@@ -199,6 +212,18 @@ const server = createServer(async (req, res) => {
 				value = { url: "https://" + domain + url.pathname + url.search + url.hash };
 				break;
 			}
+			case "/_boat/pair":
+				value = machines.pair(data.id ?? machines.enroll(data.name).id, data.node);
+				break;
+			case "/_boat/jobs":
+				value = commands.list();
+				break;
+			case "/_boat/output":
+				value = commands.output(data.id);
+				break;
+			case "/_boat/cancel":
+				value = { requested: commands.cancel(data.id) };
+				break;
 			case "/_boat/enroll":
 				value = machines.enroll(data.name);
 				break;
@@ -232,6 +257,7 @@ const server = createServer(async (req, res) => {
 server.on("upgrade", (req, socket, head) => {
 	socket.on("error", () => socket.destroy());
 	if (!hosts.has(req.headers.host)) return socket.destroy();
+	if (req.url.startsWith("/v1/servers/")) return machines.upgradeAgent(req, socket, head);
 	if (req.url === "/_boat/relay") return machines.upgrade(req, socket, head, false);
 	if (req.headers.origin && req.headers.origin !== "https://" + req.headers.host) return socket.destroy();
 	if (!req.url.startsWith("/chord")) return socket.destroy();

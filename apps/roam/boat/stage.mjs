@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeF
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
 process.chdir(fileURLToPath(new URL("../../../", import.meta.url)));
 const stage = mkdtempSync(join(tmpdir(), "roam-release-"));
 function copy(file) {
@@ -16,10 +17,23 @@ for (const folder of ["learning", "boat"]) {
 	const dir = plugins + folder;
 	for (const entry of readdirSync(dir)) if (/\.(tsx?|json)$/.test(entry)) copy(join(dir, entry));
 }
-for (const file of ["hub.mjs", "broker.mjs", "audit.mjs", "github.mjs", "git-helper.mjs", "lifecycle.mjs"])
+for (const file of [
+	"gateway.mjs",
+	"jobs.mjs",
+	"journal.mjs",
+	"holder.cjs",
+	"hub.mjs",
+	"broker.mjs",
+	"audit.mjs",
+	"github.mjs",
+	"git-helper.mjs",
+	"lifecycle.mjs",
+])
 	copy("apps/roam/boat/" + file);
 copy(plugins + "search/contract.server.ts");
 for (const file of [
+	"tools/worker.ts",
+	"tools/hosted-shell.ts",
 	"coding/place-picker.tsx",
 	"coding/project-make.tsx",
 	"sessions/change-location.tsx",

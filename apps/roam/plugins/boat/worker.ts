@@ -1,25 +1,20 @@
 // Resolve the agent's Work permission before using a machine, including a connection kept from a previous call.
 import { type Context, contribute, defineFacet, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
-import {
-	Connection,
-	chord,
-	connectionFetch,
-	openProcess,
-	RemoteExecutionEnv,
-	remoteUploadsDir,
-} from "@earendil-works/pi-roam/v1/worker";
+import { Connection, chord, connectionFetch, openProcess, remoteUploadsDir } from "@earendil-works/pi-roam/v1/worker";
 import { MachineEnvs } from "@earendil-works/pi-roam/v1/worker/environments";
 import { thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
-import { connect, Target } from "./bridge.ts";
+import { Target, workConnection } from "./bridge.ts";
 import { Device } from "./contract.ts";
 import { boat } from "./plugin.ts";
+import { hostedEnvironment } from "./shell.ts";
 
 export default defineFacet((host, self) => {
 	thingHarness(self, Device);
 	contribute(host, boat.id("envs"), (part) => {
 		const connections = part.open(
-			async () => new Map<string, { connection: Connection; http: ReturnType<typeof connectionFetch> }>(),
+			async () =>
+				new Map<string, { id: string; connection: Connection; http: ReturnType<typeof connectionFetch> }>(),
 			(pool) => {
 				for (const { http, connection } of pool.values()) {
 					http.close();
@@ -40,20 +35,18 @@ export default defineFacet((host, self) => {
 			}
 			const kept = connections.value.get(id);
 			if (kept) return kept;
-			const connection = connect(id, Connection);
-			const opened = { connection, http: connectionFetch(connection) };
+			const connection = workConnection(id, Connection);
+			const opened = { id, connection, http: connectionFetch(connection) };
 			connections.value.set(id, opened);
 			return opened;
 		}
 		part.contribute(MachineEnvs, [
 			{
 				kind: Device.name,
-				env: async (machine, workspace, location, ctx) =>
-					new RemoteExecutionEnv({
-						connection: (await get(machine, workspace, ctx)).connection,
-						id: `pi.boat:${machine}`,
-						cwd: location.folder,
-					}),
+				env: async (machine, workspace, location, ctx) => {
+					const { id, connection } = await get(machine, workspace, ctx);
+					return hostedEnvironment(id, connection, `pi.boat:${machine}`, location.folder);
+				},
 				process: async (machine, workspace, location, options, ctx) =>
 					openProcess((await get(machine, workspace, ctx)).connection, { ...options, cwd: location.folder }),
 				fetch: async (machine, workspace, input, init, ctx) =>

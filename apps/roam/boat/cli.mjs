@@ -1,7 +1,7 @@
 // The Railway CLI proves access to this personal service. Agents only receive their individual relay credentials.
 import { execFileSync, spawn } from "node:child_process";
 import { lookup } from "node:dns/promises";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -65,11 +65,14 @@ async function resume(existing, device) {
 	const enrolled = command(id, `node -p "require('/home/user/.roam-machine.json').id"`);
 	if (enrolled !== device.id) throw Error("Sandbox belongs to another relay.");
 	if (!device.online) {
-		const running = command(id, "pgrep -f '^(.*[/])?node /home/user/[.]roam-relay[.]mjs ' || true");
-		if (!running) {
-			const service = command(id, "systemctl --user is-enabled pi-roam-relay.service 2>/dev/null || true");
-			if (service === "enabled") command(id, "systemctl --user start pi-roam-relay.service");
-			else run(boat, ["exec", id, "--detach", startRelay]);
+		if (device.transport === "pi-env") command(id, "systemctl --user start pi-roam-agent.service");
+		else {
+			const running = command(id, "pgrep -f '^(.*[/])?node /home/user/[.]roam-relay[.]mjs ' || true");
+			if (!running) {
+				const service = command(id, "systemctl --user is-enabled pi-roam-relay.service 2>/dev/null || true");
+				if (service === "enabled") command(id, "systemctl --user start pi-roam-relay.service");
+				else run(boat, ["exec", id, "--detach", startRelay]);
+			}
 		}
 		for (let i = 0; i < 20; i++) {
 			if ((await request("list")).some((row) => row.id === device.id && row.online)) return;
@@ -79,7 +82,8 @@ async function resume(existing, device) {
 	}
 }
 const file = join(dir, "machine.json");
-const hub = action === "relay" && existsSync(file) ? undefined : config();
+const enrolled = existsSync(join(dir, "pi-roam-agent", "agent.json"));
+const hub = (action === "relay" || action === "install") && enrolled ? undefined : config();
 switch (action) {
 	case "login": {
 		const { url: link } = await request("login");
@@ -105,13 +109,22 @@ switch (action) {
 		}
 		break;
 	}
+	case "pair": {
+		if (!name || process.stdout.isTTY)
+			throw Error("Pipe pair <machine-id> [node-path] into pi-env install --code-stdin");
+		const { code } = await request("pair", { id: name, node: process.argv[4] });
+		process.stdout.write(code + "\n");
+		break;
+	}
+	case "install":
 	case "relay": {
-		if (!existsSync(file)) {
+		if (!enrolled) {
 			mkdirSync(dir, { recursive: true, mode: 0o700 });
-			const device = await request("enroll", { name: name || hostname() });
-			writeFileSync(file, JSON.stringify({ ...device, domain: hub.domain }), { flag: "wx", mode: 0o600 });
+			const old = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
+			const device = await request("pair", { id: old?.id, name: name || hostname(), node: process.execPath });
+			writeFileSync(file, JSON.stringify({ ...device, domain: hub.domain }), { flag: old ? "w" : "wx", mode: 0o600 });
 		}
-		const child = spawn(process.execPath, [relay, file], { stdio: "inherit", windowsHide: true });
+		const child = spawn(process.execPath, [relay, file, action], { stdio: "inherit", windowsHide: true });
 		for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => child.kill());
 		child.once("exit", (code) => {
 			process.exitCode = code ?? 1;
@@ -149,7 +162,8 @@ switch (action) {
 		const device = await request("enroll", { name: name || "Boat" });
 		let sandbox;
 		try {
-			writeFileSync(credentials, JSON.stringify({ ...device, domain: hub.domain }), { mode: 0o600 });
+			const pairing = await request("pair", { id: device.id });
+			writeFileSync(credentials, JSON.stringify({ ...device, ...pairing, domain: hub.domain }), { mode: 0o600 });
 			const output = run(boat, [
 				"new",
 				"--no-env",
@@ -170,7 +184,7 @@ switch (action) {
 			sandbox = output.match(/\bbx_[a-zA-Z0-9_-]+\b/)?.[0];
 			if (!sandbox) throw Error("Boat returned no sandbox id. Check boat list.");
 			console.log("Sandbox", sandbox, "device", device.id);
-			run(boat, ["exec", sandbox, "--detach", startRelay]);
+			command(sandbox, startRelay + " install");
 		} catch (error) {
 			await request("revoke", { id: device.id });
 			if (sandbox) run(boat, ["stop", sandbox]);
@@ -193,15 +207,21 @@ switch (action) {
 		if (!name) throw Error("Specify a machine name");
 		console.log(await request("check", { name }));
 		break;
+	case "output":
+	case "cancel":
+		if (!name) throw Error("Specify a job id");
+		console.log(JSON.stringify(await request(action, { id: name })));
+		break;
 	case "stats":
 		console.log(JSON.stringify(await request("stats"), null, 2));
 		break;
 	case "list":
+	case "jobs":
 	case "events":
 		console.table(await request(action));
 		break;
 	default:
 		throw Error(
-			"Expected login, relay [name], boat [name], resume, clone OWNER/REPO, check <name>, list, events, rename <id> <name> or revoke <id>",
+			"Expected login, relay [name], install [name], pair <id> [node-path], jobs, output <id>, cancel <id>, boat [name], resume, clone OWNER/REPO, check <name>, list, events, rename <id> <name> or revoke <id>",
 		);
 }

@@ -19,6 +19,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { agentTools } from "./agent-tools.ts";
 import { CODING_SWITCHES, type CodingToolsId, CodingToolsKind } from "./contract.ts";
+import { hostedTools } from "./hosted-shell.ts";
 import { toolsPlugin } from "./plugin.ts";
 
 /** A coding tools thing the agent holds. */
@@ -35,7 +36,7 @@ export default defineFacet((host, self) => {
 	// The part reads `WorkerRuntime`: a registry is read from an object's `self` (a facet's setup only contributes), so
 	// the part comes from a host-lifetime object of its own.
 	contribute(host, toolsPlugin.id("coding-part"), (self) => {
-		const images = self.registry(WorkerRuntime).value.images;
+		const { images, session } = self.registry(WorkerRuntime).value;
 		/** Durable's tools last made, with the limits they were made with: made anew only when the limits change. */
 		let made:
 			| { readonly maxLines: number; readonly maxBytes: number; readonly tools: readonly DurableTool[] }
@@ -59,7 +60,9 @@ export default defineFacet((host, self) => {
 			return {
 				tools: durableWith(use.maxLines.value, use.maxBytes.value)
 					.filter((tool) => !disabled.some((name) => name === tool.name))
-					.map((tool) => codingTool(tool, nearest, inEffect)),
+					.flatMap((base) =>
+						hostedTools(base, process.env, session).map((tool) => codingTool(base, nearest, inEffect, tool)),
+					),
 				...managedPart(disabled),
 				again: againAll(
 					// The switches off (`manage` last) as one string in the kind's order, compared with `===`: an exception
@@ -74,13 +77,18 @@ export default defineFacet((host, self) => {
 });
 
 /**
- * Durable's `tool` as it is (name, description, schemas, output limits, replay), offered to the model, refusing a call
+ * Check the base tool's grant for every tool offered through it, including shell_job under bash. Refuse a call
  * once `held` is no longer the thing in effect (`inEffect`), its reference no longer gives the agents Use, or it
  * switches the tool off.
  */
-function codingTool(tool: DurableTool, held: Held, inEffect: (thing: CodingToolsId) => boolean): HarnessTool {
+function codingTool(
+	tool: DurableTool,
+	held: Held,
+	inEffect: (thing: CodingToolsId) => boolean,
+	offered: DurableTool,
+): HarnessTool {
 	return {
-		...tool,
+		...offered,
 		direct: true,
 		execute: async (args, api, context) => {
 			// A tool acts on the environment, never through the thing: nothing would reject it, so the reference's state
@@ -95,7 +103,7 @@ function codingTool(tool: DurableTool, held: Held, inEffect: (thing: CodingTools
 			if (use.disabled.value.some((name) => name === tool.name)) {
 				throw forbidden(`tools: ${tool.name} is switched off here`);
 			}
-			return tool.execute(args, api, context);
+			return offered.execute(args, api, context);
 		},
 	};
 }
