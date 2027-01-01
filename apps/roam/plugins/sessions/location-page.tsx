@@ -2,7 +2,9 @@
 // chosen in the command menu. The location pill opens the menu on it, Change location… and Change default location…
 // answer it. One field: the machine is a chip in it (the location's own when it is usable and online, else This
 // device, else the first online), Backspace in the empty field takes it away and the page lists the machines to pick
-// another (one offline shown, not picked). With a machine:
+// another (one offline shown, not picked). Where the local machine isn't offered (a hosted hub), and for
+// machineFirst, the machines have their own first step. Browse there uses the paged folder listing.
+// With a machine:
 // - nothing typed: for a holder of a location choice (`takes: "choice"`) a new scratch folder there first; the location's
 //   own folder there (marked current; the home row when it is the home), its home, the person's recent folders there,
 //   Browse… (the current folder's subfolders, as a path typed), then the other machines;
@@ -37,7 +39,7 @@ import {
 	withAbortSignal,
 } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
-import { Files, type FilesReach } from "@earendil-works/pi-roam/v1/files";
+import { Files, type FilesReach, messages as fileMessages } from "@earendil-works/pi-roam/v1/files";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import { rankLabel } from "@earendil-works/pi-roam/v1/mentions";
 import {
@@ -63,9 +65,10 @@ import {
 	useCommandMenuQuery,
 } from "@earendil-works/pi-roam/v1/web/commands";
 import { useMachines } from "@earendil-works/pi-roam/v1/web/environments";
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LocationChoice, LocationChoiceOrNull } from "./contract.ts";
 import type { LocationPreset } from "./contract.web.ts";
+import { FolderBrowser } from "./folder-browser.tsx";
 import { continuedQuery, type LocationAsk, locationAsk, spokenFolder } from "./location-query.ts";
 import { type Home, useChoiceText, useHome, useThisDevice } from "./location-words.tsx";
 import { messages } from "./messages.ts";
@@ -148,7 +151,13 @@ type Shown =
 	| { readonly kind: "choosing" };
 
 /** The page (see the file's head). */
-export function LocationPage({ holder }: { readonly holder: Holder }) {
+export function LocationPage({
+	holder,
+	machineFirst = false,
+}: {
+	readonly holder: Holder;
+	readonly machineFirst?: boolean | undefined;
+}) {
 	const device = useThisDevice(holder.workspace);
 	const picking = pickingOf(holder, device);
 	const { workspace, value } = picking;
@@ -163,25 +172,39 @@ export function LocationPage({ holder }: { readonly holder: Holder }) {
 		const usable = (machines ?? []).filter((row) => row.access === "use");
 		return [...usable.filter((row) => row.machine === device), ...usable.filter((row) => row.machine !== device)];
 	}, [machines, device]);
+	// This device can exist in the workspace but be excluded from a hosted hub's execution targets.
+	const separate = machineFirst || !rows.some((row) => row.machine === device);
 	// Only a machine the person may use and that is online is ever the one whose folders show.
 	const pickable = (machine: MachineId | undefined) =>
 		rows.find((row) => row.machine === machine && row.status !== "unavailable");
 	const machine =
-		shown.kind === "choosing"
+		shown.kind === "choosing" || (shown.kind === "opened" && separate)
 			? undefined
 			: shown.kind === "picked"
 				? pickable(shown.machine)
 				: (pickable(on) ?? pickable(device) ?? rows.find((row) => row.status !== "unavailable"));
 	useCommandMenuChip(
-		machine === undefined ? undefined : { label: machine.name, onRemove: () => setShown({ kind: "choosing" }) },
+		machine === undefined
+			? undefined
+			: {
+					label: machine.name,
+					onRemove: () => {
+						setShown({ kind: "choosing" });
+						input.setQuery("");
+					},
+				},
 	);
+	if (machinesHold.kind === "failed") return <ErrorLine text={machinesHold.error} />;
+	if (machinesHold.kind === "unavailable") return <ErrorLine text={machinesHold.why} />;
 	if (machines === undefined) return null;
 	const choose = (row: MachineRow) => () => {
 		setShown({ kind: "picked", machine: row.machine });
 		input.setQuery("");
 	};
+	const choice = holder.preset?.value;
+	const presetMachine = choice == null ? device : choice.kind === "folder" ? choice.location.machine : choice.machine;
 	const preset =
-		holder.preset === undefined ? null : (
+		holder.preset === undefined || (separate && (!machine || machine.machine !== presetMachine)) ? null : (
 			<Preset current={chosenOf(holder)} device={device} preset={holder.preset} workspace={workspace} />
 		);
 	if (machine === undefined)
@@ -194,8 +217,17 @@ export function LocationPage({ holder }: { readonly holder: Holder }) {
 	return (
 		<>
 			{preset}
-			<Folders device={device} holder={picking} listed={presetFolder(holder)} machine={machine} />
-			<Machines choose={choose} current={undefined} kind="others" rows={rows.filter((row) => row !== machine)} />
+			<Folders
+				key={machine.machine}
+				device={device}
+				holder={picking}
+				listed={presetFolder(holder)}
+				machine={machine}
+				separate={separate}
+			/>
+			{separate ? null : (
+				<Machines choose={choose} current={undefined} kind="others" rows={rows.filter((row) => row !== machine)} />
+			)}
 		</>
 	);
 }
@@ -261,8 +293,10 @@ function Machines({
 }) {
 	const { t } = useMessages(messages);
 	const query = useCommandMenuQuery();
-	const words = locationAsk(query, undefined).kind === "search" ? query : "";
+	const words = kind === "choosing" || locationAsk(query, undefined).kind === "search" ? query : "";
 	const matching = rows.filter((row) => rankLabel(words, row.name) > 0);
+	if (kind === "choosing")
+		matching.sort((a, b) => Number(a.status === "unavailable") - Number(b.status === "unavailable"));
 	// A path typed asks for folders: the machines stay out of its way.
 	if (words === "" && query.trim() !== "") return null;
 	if (kind === "others" && matching.length === 0) return null;
@@ -273,6 +307,7 @@ function Machines({
 			{matching.map((row) =>
 				row.status === "unavailable" ? (
 					<CommandItem
+						disabled
 						hint={t("machineOffline")}
 						icon={ComputerIcon}
 						key={row.machine}
@@ -325,17 +360,20 @@ function Folders({
 	machine,
 	device,
 	listed,
+	separate,
 }: {
 	readonly holder: Picking;
 	readonly machine: MachineRow;
 	readonly device: MachineId | undefined;
 	readonly listed: Location | undefined;
+	readonly separate: boolean;
 }) {
 	const { t } = useMessages(messages);
 	const query = useCommandMenuQuery();
 	const input = useCommandMenuInput();
 	const { workspace, value } = holder;
 	const home = useHome(workspace, machine.machine);
+	const { t: fileText } = useMessages(fileMessages);
 	const homeFolder = home.kind === "known" ? home.home : undefined;
 	const recentHold = useHeld(RecentFolders, { machine: machine.machine }, FOLDERS);
 	const recent = recentHold.kind === "ready" ? recentHold.held.data.folders.rows : NO_FOLDERS;
@@ -346,13 +384,22 @@ function Folders({
 	const refused =
 		filesHold.kind === "failed" ? filesHold.error : filesHold.kind === "unavailable" ? filesHold.why : undefined;
 	const action = useAction(filesHold.kind === "ready" ? filesHold.held : undefined);
+	// A cached home failure can predate the relay coming online. Retry once per selection.
+	const retried = useRef(false);
+	const { run } = action;
+	useEffect(() => {
+		if (!separate || home.kind !== "failed" || !files || retried.current) return;
+		retried.current = true;
+		void run((ctx) => files.refresh({}, ctx));
+	}, [separate, home.kind, files, run]);
 	const at = machine.machine;
 	const [widened, setWidened] = useState(false);
 	const scope = widened ? undefined : baseOf(at, value, listed, home);
 	useCommandMenuChip(scope === undefined ? undefined : { label: lastName(scope), onRemove: () => setWidened(true) });
 	const base = scope ?? homeFolder;
 	const ask = locationAsk(query, homeFolder, base);
-	const { found, stale, shown } = useFound(files, access, ask, base, query.trim(), action.overlap);
+	const browse = separate && ask.kind === "path" && ask.prefix === "";
+	const { found, stale, shown } = useFound(files, access, ask, base, query.trim(), action.overlap, browse);
 	const current = (folder: string) =>
 		value === null
 			? holder.nullIsHome && at === device && folder === homeFolder
@@ -381,6 +428,18 @@ function Folders({
 		);
 	if (shown.path !== undefined) {
 		const { path, query: typed } = shown;
+		if (browse && found?.kind === "found" && found.making === 0 && !stale)
+			return (
+				<FolderBrowser
+					key={path}
+					workspace={workspace}
+					machine={at}
+					path={path}
+					label={said(path)}
+					onOpen={goInto}
+					onUse={use(path)}
+				/>
+			);
 		const folders = (found?.kind === "found" ? found.folders : NO_PATHS).map((folder) => (
 			<CommandItem
 				disabled={stale}
@@ -464,6 +523,7 @@ function Folders({
 			)}
 			{rankLabel(words, t("home")) === 0 ? null : (
 				<CommandItem
+					disabled={homeFolder === undefined}
 					hint={home.kind === "known" ? home.home : home.kind === "failed" ? home.error : t("connecting")}
 					icon={homeFolder === undefined ? HomeIcon : icon(homeFolder, HomeIcon)}
 					{...(homeFolder === undefined
@@ -472,6 +532,14 @@ function Folders({
 					title={t("home")}
 				/>
 			)}
+			{home.kind === "failed" && files && words === "" ? (
+				<CommandItem
+					disabled={action.pending}
+					title={fileText(action.pending ? "loading" : "retry")}
+					onContinue={() => void run((ctx) => files.refresh({}, ctx))}
+				/>
+			) : null}
+			<ErrorLine text={action.error} />
 			{recentShown.map((folder) => (
 				<CommandItem
 					icon={icon(folder, HistoryIcon)}
@@ -545,17 +613,21 @@ function useFound(
 	base: string | undefined,
 	query: string,
 	overlap: ReturnType<typeof useAction>["overlap"],
+	browse: boolean,
 ) {
 	const { kind } = ask;
 	const folder = ask.kind === "path" ? ask.folder : undefined;
 	const prefix = ask.kind === "path" ? ask.prefix : undefined;
 	const path = ask.kind === "path" ? ask.path : undefined;
-	const scope = useMemo(() => ({ files, access, base, kind, folder }), [files, access, base, kind, folder]);
+	const scope = useMemo(
+		() => ({ files, access, base, kind, folder, browse }),
+		[files, access, base, kind, folder, browse],
+	);
 	const request = useMemo(() => ({ scope, query, prefix, path }), [scope, query, prefix, path]);
 	const [last, setLast] = useState<{ readonly request: typeof request; readonly answer: Found }>();
 	useLayoutEffect(() => {
 		const { scope, query, prefix, path } = request;
-		const { files, access, base, kind, folder } = scope;
+		const { files, access, base, kind, folder, browse } = scope;
 		if (files === undefined || kind === "empty" || kind === "waiting") return;
 		const abort = new AbortController();
 		const timer = setTimeout(async () => {
@@ -569,6 +641,11 @@ function useFound(
 				if (folder === undefined || prefix === undefined || path === undefined)
 					return { kind: "found", folders: NO_PATHS, making: 0 } as const;
 				const maker = access?.kind === "use" ? files : undefined;
+				// Browse reads FolderListing. Autocomplete only offers the best twenty matches.
+				if (browse) {
+					const nearest = await maker?.nearestFolder({ path }, signalled);
+					return { kind: "found", folders: NO_PATHS, making: nearest?.missing.length ?? 0 } as const;
+				}
 				const [completed, making] = await Promise.all([
 					files.complete({ folder, prefix }, signalled).then(
 						(value) => ({ kind: "done", value }) as const,

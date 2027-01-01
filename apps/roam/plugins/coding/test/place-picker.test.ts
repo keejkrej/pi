@@ -2,7 +2,7 @@
 // place page (Global named "No project", the projects, New project…), a pick naming the place, Where's × putting no
 // project back; with no project the trigger says "without a project" while the session gets a scratch folder. At a
 // project its chip in the menu's field, taken away, goes on to the location page ("No project" its chip), as the No
-// project row does: a folder picked shows in the trigger as the folder's words, the × puts the scratch folder back; the
+// project row does. Even a single machine gets a step. A picked folder shows in the trigger, the × puts the scratch folder back; the
 // scratch folder picked there is no project as the screen starts. Its list, search and pick: `place-picker.component.test.tsx`.
 // Skipped without `PI_ROAM_BROWSER_TESTS=1` and `CHROMIUM_BIN`.
 
@@ -55,8 +55,10 @@ describe("the start screen's Where", { skip: BROWSER_SKIP }, () => {
 				await browser.wait(`${q(OWN_CHIP)}?.textContent === "p3"`);
 				await browser.settled(OWN_CHIP);
 				await browser.click(OWN_CHIP);
+				await browser.settled(commandRow("This device"));
+				await browser.click(commandRow("This device"));
 				const home = commandRow("Home");
-				await browser.wait(`${q(home)}?.textContent.startsWith("Home/") === true`);
+				await browser.wait(`${q(home)}?.textContent.includes(${JSON.stringify(w.page.server.home)}) === true`);
 				assert.equal(
 					await browser.evaluate<string>(`${q(OWN_CHIP)}.textContent`),
 					"No project",
@@ -76,7 +78,7 @@ describe("the start screen's Where", { skip: BROWSER_SKIP }, () => {
 			}
 		});
 
-		it(`goes on from No project to the location page, its scratch folder first (${form})`, async () => {
+		it(`goes from No project to the machine, then its scratch folder (${form})`, async () => {
 			const w = await codingWorld(viewport);
 			try {
 				const { browser } = w.page;
@@ -87,6 +89,9 @@ describe("the start screen's Where", { skip: BROWSER_SKIP }, () => {
 				await browser.click("[data-coding-where]");
 				await browser.settled(commandRow("No project"));
 				await browser.click(commandRow("No project"));
+				await browser.settled(commandRow("This device"));
+				assert.equal(await browser.evaluate<boolean>(`${q(commandRow("Scratch folder"))} === null`), true);
+				await browser.click(commandRow("This device"));
 				await browser.settled(commandRow("Scratch folder"));
 				// Once Home answers, the p3 folder chip wraps onto a new line on phones and moves the row.
 				await browser.wait(

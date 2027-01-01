@@ -225,6 +225,8 @@ export type LocationPageProps = {
 	readonly workspace: WorkspaceId;
 	readonly value: LocationChoiceOrNull;
 	readonly onChange: (choice: LocationChoice) => void;
+	/** Choose a machine on its own step before listing folders, even with one machine. */
+	readonly machineFirst?: boolean | undefined;
 	readonly preset?: LocationPreset | undefined;
 };
 

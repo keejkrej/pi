@@ -50,8 +50,8 @@ export function LocationCommandView(props: LocationCommandProps) {
 }
 
 /** `LocationPage`'s implementation: the location page over the start screen's location choice. */
-export function LocationPageView({ workspace, value, onChange, preset }: LocationPageProps) {
-	return <LocationPage holder={{ takes: "choice", workspace, value, onChange, preset }} />;
+export function LocationPageView({ machineFirst, ...choice }: LocationPageProps) {
+	return <LocationPage holder={{ takes: "choice", ...choice }} machineFirst={machineFirst} />;
 }
 
 /** The start screen's location: its handler, always. */

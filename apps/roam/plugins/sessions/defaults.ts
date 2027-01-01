@@ -266,11 +266,18 @@ export async function nearestDefaults(workspace: WorkspaceId, ctx: Ctx<PiRoamPri
 	// The list is sent only while followed: one look, then let go.
 	const listed = await things.list.watch(ctx);
 	const nearest = listed.value.rows.findLast((row) => !row.hidden);
+	const outer = listed.value.rows.find((row) => !row.hidden);
 	await listed.stop();
 	if (nearest === undefined) return FIRST_DEFAULTS;
 	const store = await ctx.get(DefaultsStore, {});
 	// The rows are of the kind asked for: each one's thing is a defaults thing.
 	const sessionDefaults = idOf(SessionDefaultsKind, nearest);
 	if (sessionDefaults === undefined) return FIRST_DEFAULTS;
-	return (await store.defaults.ofSessionDefaults.page({ sessionDefaults }, 1, ctx)).items[0] ?? FIRST_DEFAULTS;
+	const defaults =
+		(await store.defaults.ofSessionDefaults.page({ sessionDefaults }, 1, ctx)).items[0] ?? FIRST_DEFAULTS;
+	if (defaults.model !== null || !outer || outer === nearest) return defaults;
+	const inherited = idOf(SessionDefaultsKind, outer);
+	if (!inherited) return defaults;
+	const [global] = (await store.defaults.ofSessionDefaults.page({ sessionDefaults: inherited }, 1, ctx)).items;
+	return global?.model ? { ...defaults, model: global.model } : defaults;
 }

@@ -2,7 +2,7 @@
 // If refused, the previous choice shows again with a notice saying why. The picker never hands over the choice it
 // shows: picked again, it changes nothing.
 
-import type { Context } from "@earendil-works/pi-roam/v1";
+import { type Context, isChordError, sleep } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 import { useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
@@ -54,10 +54,17 @@ export function useModelChoice(
 	// `t` may be a new function each render; read through a ref when a pick fails, so `choose` keeps its identity while
 	// an answer streams (the footer is memoized on it).
 	const { t } = useMessages(messages);
-	const latest = useRef({ t, models });
+	const last = useRef<Pending | undefined>(undefined);
+	const latest = useRef({ t, models, setter, saved });
 	useLayoutEffect(() => {
-		latest.current = { t, models };
+		latest.current = { t, models, setter, saved };
 	});
+	useLayoutEffect(
+		() => () => {
+			last.current = undefined;
+		},
+		[],
+	);
 	const choose = useCallback(
 		(next: ModelChoice) => {
 			if (setter === undefined) return;
@@ -67,8 +74,27 @@ export function useModelChoice(
 				over: showing === undefined ? [saved] : [...showing.over, showing.choice],
 			};
 			setPending(mine);
+			last.current = mine;
 			setNotice(undefined);
-			void overlap((ctx) => setter(next, ctx)).then((result) => {
+			// setModel replaces the whole choice. Only replay the latest interrupted write, never a send.
+			void overlap(async (ctx) => {
+				let write: ModelSetter | undefined = setter;
+				let interrupted: unknown;
+				for (let attempt = 0; ; attempt++) {
+					try {
+						if (write) return await write(next, ctx);
+					} catch (error) {
+						if (!isChordError(error, "unavailable")) throw error;
+						interrupted = error;
+					}
+					if (attempt >= 12) throw interrupted;
+					await sleep(Math.min(250 * 2 ** attempt, 2000), ctx);
+					if (last.current !== mine) return;
+					const current = latest.current;
+					if (current.saved !== undefined && !shownPick(mine, current.saved)) return;
+					write = current.setter;
+				}
+			}).then((result) => {
 				if (result.kind === "done") {
 					// Taken: drop the pick's own choice from `over`. Else after picks medium, high, medium the pick stays
 					// pending while the row is medium and hides a later change back to high from outside.

@@ -5,8 +5,8 @@
 // form in the add sheet once the menu closed, the project made chosen at once). For a holder that lets the person pick
 // a folder without a project, the chosen project is a chip in the field, and taking it away (Backspace in the empty
 // field) means no project: the page becomes the location page at the root, a "No project" chip in the field, as "No
-// project" picked does; taking that chip away lists the places again, no chip. A project is a folder to people, so
-// removing it asks for the folder at once; a scratch folder is the location page's first row there. The places are
+// project" picked does; taking that chip away lists the places again, no chip. With no project, first choose a
+// machine, then a folder on it, with a scratch folder first. The places are
 // held only while the page shows. Read only while the commands plugin is off (no menu to open): the words alone.
 
 import { Button } from "@earendil-works/elanor-react";
@@ -193,7 +193,7 @@ function PlacePage({
 				? { label: chosen.name, onRemove: toFolder }
 				: undefined,
 	);
-	if (shown.kind === "folder" && folder !== undefined) return <LocationPage {...folder} />;
+	if (shown.kind === "folder" && folder !== undefined) return <LocationPage {...folder} machineFirst />;
 	switch (places.kind) {
 		case "loading":
 			return null;

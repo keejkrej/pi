@@ -126,6 +126,27 @@ for (const viewport of [PHONE, DESKTOP]) {
 	});
 }
 
+describe("the project model", () => {
+	it("sends the latest Global choice without copying it into the project", async () => {
+		const { page, p3, choice } = await codingPage(
+			{ viewport: DESKTOP, conversations: true, facets: [{ name: "coding-start-probe", facet: startProbe }] },
+			async ({ pi, p3, person, things }) => {
+				const provider = await modelProvider(pi, person, "Faux");
+				const choice = { provider, model: "faux-thinking", thinking: "high" };
+				const thing = await ownThing(things, SessionDefaultsKind, pi);
+				await ownerCalls(SessionDefaultsKind.name, { workspace: pi, thing }, "setFields", { model: choice });
+				return { choice, address: startAt([pi, p3]) };
+			},
+		);
+		await present(FIELD);
+		await page.loaded();
+		await send(page, "Use Global");
+		await waitFor(() => assert.equal(makes(page).length, 1));
+		assert.equal(makes(page)[0]!.at, p3);
+		assert.deepEqual((makes(page)[0]!.input as { model: unknown }).model, choice);
+	});
+});
+
 describe("the start screen's send before the place's Defaults answered", () => {
 	it("waits for them: no session made before they answer, then made Private as they say", async () => {
 		// From Pi's start screen, p3's models there already: what p3's then still waits for is its Defaults.

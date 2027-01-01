@@ -5,7 +5,9 @@
 // Pi), by path and name, the sessions none, then New project…; the menu's words narrow the places; a pick closes the
 // menu, names the place ("Work on p3"), selects its rail row and shows the ×, the page staying at the start screen's address; opened again the pick
 // is checked; the × puts no project back; in Japanese the place comes before the words. New project… opens the add sheet's project form at the root once the menu
-// closed. In a browser: `place-picker.test.ts`.
+// closed. No project separates machine search from folder search. In a browser: `place-picker.test.ts`.
+
+// roam-test: plugins test/plugins/folder-box
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -13,6 +15,7 @@ import { DESKTOP, PHONE, type Viewport } from "@earendil-works/pi-roam/v1/testin
 import { waitFor } from "@testing-library/dom";
 import { at, codingPage } from "../../../test/coding-page.tsx";
 import { menuClosed, menuRows, pickRow } from "../../../test/command-menu.ts";
+import { FolderBox } from "../../../test/plugins/folder-box/contract.ts";
 import { absent, here, present } from "../../../test/world-page.tsx";
 import { press } from "./app-page.ts";
 
@@ -80,6 +83,33 @@ for (const viewport of [DESKTOP, PHONE]) {
 				assert.ok(document.querySelector("[data-coding-item] [data-active]") === null, "no rail row selected"),
 			);
 			assert.equal(here(), at([pi]), "the start screen's address");
+		});
+
+		it(`chooses a machine before showing its folders for No project (${form})`, async () => {
+			const { page, pi } = await codingPage(
+				{ viewport, builtIns: ["sessions", "files", "environments"] },
+				async ({ pi, thing }) => {
+					await thing(FolderBox, "Build box", pi);
+					return { address: at([pi]) };
+				},
+			);
+			await present("[data-coding-start-scratch]");
+			await press(page, `[data-coding-where="${pi}"]`);
+			await pickRow(page, "No project");
+			await present('[data-command-row="Build box"]');
+			assert.deepEqual(menuRows(), ["This device", "Build box"]);
+			await page.user.type(await present("[data-command-menu] input"), "build");
+			await waitFor(() => assert.deepEqual(menuRows(), ["Build box"]));
+			await pickRow(page, "Build box");
+			await present('[data-command-row="Browse…"]');
+			assert.deepEqual(menuRows(), ["Scratch folder", "Home", "Browse…"]);
+			await page.user.click(await present("[data-command-menu] input"));
+			await page.user.keyboard("{Backspace}");
+			await waitFor(() => assert.deepEqual(menuRows(), ["This device", "Build box"]));
+			await pickRow(page, "Build box");
+			await pickRow(page, "Scratch folder");
+			await waitFor(menuClosed);
+			await waitFor(() => assert.match(sentence() ?? "", /without a project at Build box/));
 		});
 
 		it(`puts the sentence's words around Where as the reader's language orders them (${form})`, async () => {

@@ -48,6 +48,13 @@ export function useNearestDefaultsAt(listed: WorkspaceId, at: WorkspaceId | unde
 	const home = row === undefined ? undefined : (row.from ?? at);
 	const hold = useThing(SessionDefaultsKind, at ?? listed, at === undefined ? undefined : thing, DEFAULTS);
 	const defaults = hold.kind === "ready" ? hold.held.data.defaults : undefined;
+	// The outermost visible defaults supply only the model. Hold them at the same place so access checks still apply.
+	const outer = defaults?.model === null && list.kind === "ready" ? list.rows.find((each) => !each.hidden) : undefined;
+	const inherited = outer && outer !== row ? idOf(SessionDefaultsKind, outer) : undefined;
+	const fallback = useThing(SessionDefaultsKind, at ?? listed, inherited, DEFAULTS);
+	const model = fallback.kind === "ready" ? fallback.held.data.defaults.model : undefined;
+	const loadingModel = inherited !== undefined && fallback.kind === "loading";
+	const failedModel = inherited !== undefined && fallback.kind === "failed" ? fallback : undefined;
 	const waiting = hold.kind === "ready" ? undefined : hold;
 	// The list's state but ready: a ready list's change of other rows changes no answer.
 	const listing = list.kind === "ready" ? undefined : list;
@@ -62,7 +69,12 @@ export function useNearestDefaultsAt(listed: WorkspaceId, at: WorkspaceId | unde
 				return listing;
 		}
 		if (thing === undefined) return NONE;
-		if (waiting === undefined) return { kind: "ready", defaults, thing, home };
+		if (loadingModel) return LOADING;
+		if (failedModel) return failedModel;
+		if (waiting === undefined) {
+			const effective = defaults?.model === null && model ? { ...defaults, model } : defaults;
+			return { kind: "ready", defaults: effective, thing, home };
+		}
 		switch (waiting.kind) {
 			case "loading":
 				return LOADING;
@@ -72,5 +84,5 @@ export function useNearestDefaultsAt(listed: WorkspaceId, at: WorkspaceId | unde
 			case "unavailable":
 				return NONE;
 		}
-	}, [listing, thing, home, waiting, defaults]);
+	}, [listing, thing, home, waiting, defaults, loadingModel, failedModel, model]);
 }

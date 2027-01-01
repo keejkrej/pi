@@ -1,6 +1,5 @@
 // The project's make form (`ProjectMake`): its folder, the model its sessions start with, and Private.
-// The model is prefilled from the nearest defaults the person reads and sent as shown, never left to the server's
-// nearest defaults, which may be ones the person can't read. A pick is kept as made, also when its machine's row goes
+// Show the inherited model but only store an explicit pick. A pick is kept as made, also when its machine's row goes
 // from the live list: the make, checking the machine rule, refuses it, never a silent switch to this device.
 
 import type { Location, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
@@ -27,7 +26,7 @@ export function ProjectMake({ workspace, onState }: MakeProps<ProjectInput>) {
 	const nearest = useNearestDefaults(workspace);
 	const defaults = nearest.kind === "ready" ? nearest.defaults : undefined;
 	const [location, setLocation] = useState<Location | null>(null);
-	// Untouched, it shows the nearest readable defaults' model, and that is what is sent.
+	// A null project model follows Global, including future thinking level changes.
 	const [model, setModel] = useState<ModelChoice | null | undefined>(undefined);
 	const shownModel = model === undefined ? (defaults?.model ?? null) : model;
 	const [priv, setPrivate] = useState(false);
@@ -46,11 +45,11 @@ export function ProjectMake({ workspace, onState }: MakeProps<ProjectInput>) {
 								input: {
 									folder: location.folder,
 									machine: location.machine,
-									model: shownModel,
+									model: model ?? null,
 									...(priv ? { private: true } : {}),
 								},
 							},
-		[nearest, location, shownModel, priv, t],
+		[nearest, location, model, priv, t],
 	);
 	return (
 		<div data-coding-project-make="">
